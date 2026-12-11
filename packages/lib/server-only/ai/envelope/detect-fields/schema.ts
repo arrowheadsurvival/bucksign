@@ -1,6 +1,7 @@
 import { FieldType } from '@prisma/client';
 import z from 'zod';
 
+// (#285) ID_PHOTO is left out on purpose: AI detection never places an ID photo box.
 export const DETECTABLE_FIELD_TYPES = [
   FieldType.SIGNATURE,
   FieldType.INITIALS,

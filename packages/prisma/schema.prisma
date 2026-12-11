@@ -683,6 +683,7 @@ enum FieldType {
   RADIO
   CHECKBOX
   DROPDOWN
+  ID_PHOTO
 }
 
 /// @zod.import(["import { ZFieldMetaNotOptionalSchema } from '@documenso/lib/types/field-meta';"])

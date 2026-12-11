@@ -15,6 +15,7 @@ import {
   ZTextFieldMeta,
 } from '@documenso/lib/types/field-meta';
 import { toCheckboxCustomText, toRadioCustomText } from '@documenso/lib/utils/fields';
+import { validateIdPhotoValue } from '@documenso/lib/utils/id-photo';
 import { zEmail } from '@documenso/lib/utils/zod';
 import type { TSignEnvelopeFieldValue } from '@documenso/trpc/server/envelope-router/sign-envelope-field.types';
 import { checkboxValidationSigns } from '@documenso/ui/primitives/document-flow/field-items-advanced-settings/constants';
@@ -230,6 +231,28 @@ export const extractFieldInsertionValues = ({
       if (errors.length > 0) {
         throw new AppError(AppErrorCode.INVALID_BODY, {
           message: 'Invalid dropdown value',
+        });
+      }
+
+      return {
+        customText: fieldValue.value,
+        inserted: true,
+      };
+    })
+    .with({ type: FieldType.ID_PHOTO }, (fieldValue) => {
+      // (#285) a PNG/JPEG photo of the signer's ID, stored as a data URL like drawn initials
+      if (fieldValue.value === null || fieldValue.value === '') {
+        return {
+          customText: '',
+          inserted: false,
+        };
+      }
+
+      const result = validateIdPhotoValue(fieldValue.value);
+
+      if (!result.ok) {
+        throw new AppError(AppErrorCode.INVALID_BODY, {
+          message: result.reason,
         });
       }
 

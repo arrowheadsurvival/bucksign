@@ -3,11 +3,13 @@ import { FieldType, Prisma } from '@prisma/client';
 import { z } from 'zod';
 
 import {
+  FIELD_ID_PHOTO_META_DEFAULT_VALUES,
   FIELD_SIGNATURE_META_DEFAULT_VALUES,
   ZCheckboxFieldMeta,
   ZDateFieldMeta,
   ZDropdownFieldMeta,
   ZEmailFieldMeta,
+  ZIdPhotoFieldMeta,
   ZInitialsFieldMeta,
   ZNameFieldMeta,
   ZNumberFieldMeta,
@@ -127,6 +129,13 @@ export const ZFieldInitialsSchema = BaseFieldSchemaUsingNumbers.extend({
 
 export type TFieldInitials = z.infer<typeof ZFieldInitialsSchema>;
 
+export const ZFieldIdPhotoSchema = BaseFieldSchemaUsingNumbers.extend({
+  type: z.literal(FieldType.ID_PHOTO),
+  fieldMeta: ZIdPhotoFieldMeta.catch(FIELD_ID_PHOTO_META_DEFAULT_VALUES),
+});
+
+export type TFieldIdPhoto = z.infer<typeof ZFieldIdPhotoSchema>;
+
 export const ZFieldNameSchema = BaseFieldSchemaUsingNumbers.extend({
   type: z.literal(FieldType.NAME),
   fieldMeta: ZNameFieldMeta,
@@ -190,6 +199,7 @@ export const ZFullFieldSchema = z.discriminatedUnion('type', [
   ZFieldRadioSchema,
   ZFieldCheckboxSchema,
   ZFieldDropdownSchema,
+  ZFieldIdPhotoSchema,
 ]);
 
 export type TFullFieldSchema = z.infer<typeof ZFullFieldSchema>;

@@ -357,6 +357,11 @@ export const ZDocumentAuditLogEventDocumentFieldInsertedSchema = z.object({
         type: z.literal(FieldType.NUMBER),
         data: z.string(),
       }),
+      // (#285) data = "[photo] sha256:<hex>", never the image
+      z.object({
+        type: z.literal(FieldType.ID_PHOTO),
+        data: z.string(),
+      }),
     ]),
     fieldSecurity: z.preprocess(
       (input) => {
@@ -457,6 +462,11 @@ export const ZDocumentAuditLogEventDocumentFieldPrefilledSchema = z.object({
       }),
       z.object({
         type: z.literal(FieldType.NUMBER),
+        data: z.string(),
+      }),
+      // (#285) data = "[photo] sha256:<hex>", never the image
+      z.object({
+        type: z.literal(FieldType.ID_PHOTO),
         data: z.string(),
       }),
     ]),
