@@ -1,7 +1,7 @@
 import { getServerLimits } from '@documenso/ee/server-only/limits/server';
 import { NEXT_PUBLIC_WEBAPP_URL } from '@documenso/lib/constants/app';
 import { DATE_FORMATS, DEFAULT_DOCUMENT_DATE_FORMAT } from '@documenso/lib/constants/date-formats';
-import { DocumentDataType, DocumentStatus, EnvelopeType, SigningStatus } from '@prisma/client';
+import { DocumentDataType, DocumentStatus, EnvelopeType, FieldType, SigningStatus } from '@prisma/client';
 import { tsr } from '@ts-rest/serverless/fetch';
 import { match } from 'ts-pattern';
 import '@documenso/lib/constants/time-zones';
@@ -1313,6 +1313,14 @@ export const ApiContractV1Implementation = tsr.router(ApiContractV1, {
 
     const fields = Array.isArray(args.body) ? args.body : [args.body];
 
+    // (#285) ID photo fields are API v2 only.
+    if (fields.some((field) => field.type === FieldType.ID_PHOTO)) {
+      return {
+        status: 400,
+        body: { message: 'ID_PHOTO fields are only supported in API v2' },
+      };
+    }
+
     const { envelopeWhereInput } = await getEnvelopeWhereInput({
       id: {
         type: 'documentId',
@@ -1411,6 +1419,11 @@ export const ApiContractV1Implementation = tsr.router(ApiContractV1, {
                 error: 'FREE_SIGNATURE is not supported',
                 data: undefined,
               }))
+              .with('ID_PHOTO', () => ({
+                success: false,
+                error: 'ID_PHOTO is only supported in API v2',
+                data: undefined,
+              }))
               .exhaustive();
 
             if (!result.success) {
@@ -1489,6 +1502,14 @@ export const ApiContractV1Implementation = tsr.router(ApiContractV1, {
   updateField: authenticatedMiddleware(async (args, user, team, { logger, metadata }) => {
     const { id: documentId, fieldId } = args.params;
     const { recipientId, type, pageNumber, pageWidth, pageHeight, pageX, pageY, fieldMeta } = args.body;
+
+    // (#285) ID photo fields are API v2 only.
+    if (type === FieldType.ID_PHOTO) {
+      return {
+        status: 400,
+        body: { message: 'ID_PHOTO fields are only supported in API v2' },
+      };
+    }
 
     logger.info({
       input: {

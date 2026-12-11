@@ -40,6 +40,7 @@ import {
   extractDocumentAuthMethods,
 } from '../../utils/document-auth';
 import { mapSecondaryIdToTemplateId } from '../../utils/envelope';
+import { toIdPhotoAuditValue, validateIdPhotoValue } from '../../utils/id-photo';
 import { getRecipientsWithMissingFields } from '../../utils/recipients';
 import { sendDocument } from '../document/send-document';
 import { validateFieldAuth } from '../document/validate-field-auth';
@@ -302,6 +303,15 @@ export const createDocumentFromDirectTemplate = async ({
 
       if (isSignatureField && !signatureImageAsBase64 && !typedSignature) {
         throw new Error('Signature field must have a signature');
+      }
+
+      // (#285) an ID photo must be a real PNG/JPEG data URL under the size cap
+      if (templateField.type === FieldType.ID_PHOTO) {
+        const idPhoto = validateIdPhotoValue(value);
+
+        if (!idPhoto.ok) {
+          throw new AppError(AppErrorCode.INVALID_BODY, { message: idPhoto.reason });
+        }
       }
 
       return {
@@ -643,6 +653,10 @@ export const createDocumentFromDirectTemplate = async ({
                   data: field.customText,
                 }),
               )
+              .with(FieldType.ID_PHOTO, (type) => ({
+                type,
+                data: toIdPhotoAuditValue(field.customText),
+              }))
               .exhaustive(),
             fieldSecurity: derivedRecipientActionAuth
               ? {

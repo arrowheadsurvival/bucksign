@@ -4,6 +4,7 @@ import { validateFieldAuth } from '@documenso/lib/server-only/document/validate-
 import { DOCUMENT_AUDIT_LOG_TYPE } from '@documenso/lib/types/document-audit-logs';
 import { createDocumentAuditLogData } from '@documenso/lib/utils/document-audit-logs';
 import { extractFieldInsertionValues } from '@documenso/lib/utils/envelope-signing';
+import { toIdPhotoAuditValue } from '@documenso/lib/utils/id-photo';
 import { assertRecipientNotExpired } from '@documenso/lib/utils/recipients';
 import { prisma } from '@documenso/prisma';
 import { DocumentStatus, FieldType, RecipientRole, SigningStatus } from '@prisma/client';
@@ -87,6 +88,13 @@ export const signEnvelopeFieldRoute = procedure
     ) {
       throw new AppError(AppErrorCode.INVALID_REQUEST, {
         message: `Assistant recipients cannot sign signature fields`,
+      });
+    }
+
+    // (#285) Only the person can add a photo of their own ID.
+    if (field.type === FieldType.ID_PHOTO && recipient.id !== field.recipientId) {
+      throw new AppError(AppErrorCode.INVALID_REQUEST, {
+        message: `Only the recipient can add their own ID photo`,
       });
     }
 
@@ -271,6 +279,11 @@ export const signEnvelopeFieldRoute = procedure
               .with(FieldType.NUMBER, FieldType.RADIO, FieldType.CHECKBOX, FieldType.DROPDOWN, (type) => ({
                 type,
                 data: updatedField.customText,
+              }))
+              // (#285) never the image: a marker plus the SHA-256 of the photo bytes
+              .with(FieldType.ID_PHOTO, (type) => ({
+                type,
+                data: toIdPhotoAuditValue(updatedField.customText),
               }))
               .exhaustive(),
             fieldSecurity: derivedRecipientActionAuth

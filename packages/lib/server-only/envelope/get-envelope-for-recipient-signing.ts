@@ -12,6 +12,7 @@ import { AppError, AppErrorCode } from '../../errors/app-error';
 import type { TDocumentAuthMethods } from '../../types/document-auth';
 import { ZEnvelopeFieldSchema, ZFieldSchema } from '../../types/field';
 import { ZRecipientLiteSchema } from '../../types/recipient';
+import { stripOtherRecipientsIdPhotos } from '../../utils/id-photo';
 import { isRecipientExpired } from '../../utils/recipients';
 import { isRecipientAuthorized } from '../document/is-recipient-authorized';
 import { getTeamSettings } from '../team/get-team-settings';
@@ -288,8 +289,17 @@ export const getEnvelopeForRecipientSigning = async ({
         name: envelope.team.name || '',
       };
 
+  // (#285) the signer only ever receives their own ID photo
+  const envelopeWithoutOtherIdPhotos = {
+    ...envelope,
+    recipients: envelope.recipients.map((r) => ({
+      ...r,
+      fields: stripOtherRecipientsIdPhotos(r.fields, recipient.id),
+    })),
+  };
+
   return ZEnvelopeForSigningResponse.parse({
-    envelope,
+    envelope: envelopeWithoutOtherIdPhotos,
     recipient,
     recipientSignature,
     isRecipientsTurn,
