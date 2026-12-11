@@ -18,6 +18,7 @@ import {
   ContactIcon,
   DiscIcon,
   HashIcon,
+  IdCardIcon,
   ListIcon,
   MailIcon,
   TextIcon,
@@ -30,6 +31,15 @@ const MIN_WIDTH_PX = 36;
 
 const DEFAULT_HEIGHT_PX = MIN_HEIGHT_PX * 2.5;
 const DEFAULT_WIDTH_PX = MIN_WIDTH_PX * 2.5;
+
+// (#285) an ID photo box starts ID-card shaped and big enough to see the photo
+const ID_PHOTO_DEFAULT_WIDTH_PX = 144;
+const ID_PHOTO_DEFAULT_HEIGHT_PX = 90;
+
+const getDefaultFieldBounds = (type: FieldType | null) =>
+  type === FieldType.ID_PHOTO
+    ? { height: ID_PHOTO_DEFAULT_HEIGHT_PX, width: ID_PHOTO_DEFAULT_WIDTH_PX }
+    : { height: DEFAULT_HEIGHT_PX, width: DEFAULT_WIDTH_PX };
 
 export const fieldButtonList = [
   {
@@ -83,6 +93,11 @@ export const fieldButtonList = [
     icon: ListIcon,
     name: msg`Dropdown`,
   },
+  {
+    type: FieldType.ID_PHOTO,
+    icon: IdCardIcon,
+    name: msg`ID photo`,
+  },
 ];
 
 type EnvelopeEditorFieldDragDropProps = {
@@ -99,6 +114,8 @@ export const EnvelopeEditorFieldDragDrop = ({
   const { t } = useLingui();
 
   const [selectedField, setSelectedField] = useState<FieldType | null>(null);
+
+  const selectedFieldRef = useRef<FieldType | null>(null);
 
   const { isWithinPageBounds, getPage } = useDocumentElement();
 
@@ -128,6 +145,14 @@ export const EnvelopeEditorFieldDragDrop = ({
     height: 0,
     width: 0,
   });
+
+  useEffect(() => {
+    selectedFieldRef.current = selectedField;
+
+    if (selectedField && fieldBounds.current.width > 0) {
+      fieldBounds.current = getDefaultFieldBounds(selectedField);
+    }
+  }, [selectedField]);
 
   const onMouseMove = useCallback(
     (event: MouseEvent) => {
@@ -204,10 +229,7 @@ export const EnvelopeEditorFieldDragDrop = ({
         return;
       }
 
-      fieldBounds.current = {
-        height: Math.max(DEFAULT_HEIGHT_PX),
-        width: Math.max(DEFAULT_WIDTH_PX),
-      };
+      fieldBounds.current = getDefaultFieldBounds(selectedFieldRef.current);
     });
 
     observer.observe(document.body, {

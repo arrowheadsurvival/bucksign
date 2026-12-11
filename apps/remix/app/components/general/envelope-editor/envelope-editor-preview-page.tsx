@@ -195,6 +195,12 @@ export const EnvelopeEditorPreviewPage = () => {
               customText: '',
             };
           })
+          // (#285) no sample photo in the preview: the box keeps its "ID photo" label
+          .with({ type: FieldType.ID_PHOTO }, () => {
+            return {
+              customText: '',
+            };
+          })
           .exhaustive(),
       };
     });
