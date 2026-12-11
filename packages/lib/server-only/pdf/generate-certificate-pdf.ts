@@ -11,6 +11,7 @@ import type { TDocumentAuditLogBaseSchema } from '../../types/document-audit-log
 import { extractDocumentAuthMethods } from '../../utils/document-auth';
 import { getTranslations } from '../../utils/i18n';
 import { getDocumentCertificateAuditLogs } from '../document/get-document-certificate-audit-logs';
+import { prepareIdPhotoFieldsForSeal } from '../field/id-photo-image';
 import { getOrganisationClaimByTeamId } from '../organisation/get-organisation-claims';
 import { renderCertificate } from './render-certificate';
 
@@ -58,6 +59,11 @@ export const generateCertificatePdf = async (options: GenerateCertificatePdfOpti
     messages,
   });
 
+  // (#285) an ID photo that does not decode becomes a short note instead of failing the certificate
+  const checkedFields = await prepareIdPhotoFieldsForSeal(
+    fields.map((field) => ({ ...field, inserted: Boolean(field.inserted), customText: field.customText ?? '' })),
+  );
+
   const payload = {
     recipients: recipients.map((recipient) => {
       const recipientId = recipient.id;
@@ -70,6 +76,12 @@ export const generateCertificatePdf = async (options: GenerateCertificatePdfOpti
       const initialsField = fields.find(
         (field) =>
           field.recipientId === recipient.id && field.type === FieldType.INITIALS && field.inserted && field.customText,
+      );
+
+      // (#285) the ID photo they added — a thumbnail under their signature
+      const idPhotoField = checkedFields.find(
+        (field) =>
+          field.recipientId === recipient.id && field.type === FieldType.ID_PHOTO && field.inserted && field.customText,
       );
 
       // (10-10) "Initial all": the boxes this signer filled at once, when, and from where
@@ -144,6 +156,7 @@ export const generateCertificatePdf = async (options: GenerateCertificatePdfOpti
         signingStatus: recipient.signingStatus,
         signatureField,
         initials: initialsField?.customText ?? null,
+        idPhoto: idPhotoField?.customText ?? null,
         initialedAll,
         rejectionReason: recipient.rejectionReason,
         authLevel,

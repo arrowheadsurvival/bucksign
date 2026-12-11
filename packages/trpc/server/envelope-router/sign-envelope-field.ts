@@ -1,9 +1,11 @@
 import { isBase64Image } from '@documenso/lib/constants/signatures';
 import { AppError, AppErrorCode } from '@documenso/lib/errors/app-error';
 import { validateFieldAuth } from '@documenso/lib/server-only/document/validate-field-auth';
+import { validateIdPhotoImage } from '@documenso/lib/server-only/field/id-photo-image';
 import { DOCUMENT_AUDIT_LOG_TYPE } from '@documenso/lib/types/document-audit-logs';
 import { createDocumentAuditLogData } from '@documenso/lib/utils/document-audit-logs';
 import { extractFieldInsertionValues } from '@documenso/lib/utils/envelope-signing';
+import { toIdPhotoAuditValue } from '@documenso/lib/utils/id-photo';
 import { assertRecipientNotExpired } from '@documenso/lib/utils/recipients';
 import { prisma } from '@documenso/prisma';
 import { DocumentStatus, FieldType, RecipientRole, SigningStatus } from '@prisma/client';
@@ -90,6 +92,13 @@ export const signEnvelopeFieldRoute = procedure
       });
     }
 
+    // (#285) Only the person can add a photo of their own ID.
+    if (field.type === FieldType.ID_PHOTO && recipient.id !== field.recipientId) {
+      throw new AppError(AppErrorCode.INVALID_REQUEST, {
+        message: `Only the recipient can add their own ID photo`,
+      });
+    }
+
     if (fieldValue.type !== field.type) {
       throw new AppError(AppErrorCode.NOT_FOUND, {
         message: 'Selected values do not match the field values',
@@ -132,6 +141,17 @@ export const signEnvelopeFieldRoute = procedure
     }
 
     const insertionValues = extractFieldInsertionValues({ fieldValue, field, documentMeta });
+
+    // (#285) a filled ID photo must fully decode, not just start with the right bytes
+    if (field.type === FieldType.ID_PHOTO && insertionValues.inserted) {
+      const idPhoto = await validateIdPhotoImage(insertionValues.customText);
+
+      if (!idPhoto.ok) {
+        throw new AppError(AppErrorCode.INVALID_BODY, {
+          message: idPhoto.reason,
+        });
+      }
+    }
 
     // Early return for uninserting fields.
     if (!insertionValues.inserted) {
@@ -271,6 +291,11 @@ export const signEnvelopeFieldRoute = procedure
               .with(FieldType.NUMBER, FieldType.RADIO, FieldType.CHECKBOX, FieldType.DROPDOWN, (type) => ({
                 type,
                 data: updatedField.customText,
+              }))
+              // (#285) never the image: a marker plus the SHA-256 of the photo bytes
+              .with(FieldType.ID_PHOTO, (type) => ({
+                type,
+                data: toIdPhotoAuditValue(updatedField.customText),
               }))
               .exhaustive(),
             fieldSecurity: derivedRecipientActionAuth

@@ -16,6 +16,13 @@ export const ADVANCED_FIELD_TYPES_WITH_OPTIONAL_SETTING: FieldType[] = [
  * Whether a field is required to be inserted.
  */
 export const isRequiredField = (field: Field) => {
+  // (#285) An ID photo is required unless the sender turned "Required" off.
+  if (field.type === FieldType.ID_PHOTO) {
+    const parsed = ZFieldMetaSchema.safeParse(field.fieldMeta);
+
+    return !(parsed.success && parsed.data?.required === false);
+  }
+
   // All fields without the optional metadata are assumed to be required.
   if (!ADVANCED_FIELD_TYPES_WITH_OPTIONAL_SETTING.includes(field.type)) {
     return true;

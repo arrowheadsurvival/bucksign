@@ -24,6 +24,7 @@ import {
 } from '../../types/field-meta';
 import type { RequestMetadata } from '../../universal/extract-request-metadata';
 import { createDocumentAuditLogData } from '../../utils/document-audit-logs';
+import { toIdPhotoAuditValue } from '../../utils/id-photo';
 import { assertRecipientNotExpired } from '../../utils/recipients';
 import { validateFieldAuth } from '../document/validate-field-auth';
 
@@ -122,6 +123,11 @@ export const signFieldWithToken = async ({
   // Unreachable code based on the above query but we need to satisfy TypeScript
   if (field.recipientId === null) {
     throw new Error(`Field ${fieldId} has no recipientId`);
+  }
+
+  // (#285) ID photo fields are v2 envelopes only (signed through envelope.field.sign).
+  if (field.type === FieldType.ID_PHOTO) {
+    throw new Error('ID photo fields can only be signed on version 2 envelopes');
   }
 
   if (field.type === FieldType.NUMBER && field.fieldMeta) {
@@ -297,6 +303,10 @@ export const signFieldWithToken = async ({
             .with(FieldType.NUMBER, FieldType.RADIO, FieldType.CHECKBOX, FieldType.DROPDOWN, (type) => ({
               type,
               data: updatedField.customText,
+            }))
+            .with(FieldType.ID_PHOTO, (type) => ({
+              type,
+              data: toIdPhotoAuditValue(updatedField.customText),
             }))
             .exhaustive(),
           fieldSecurity: derivedRecipientActionAuth

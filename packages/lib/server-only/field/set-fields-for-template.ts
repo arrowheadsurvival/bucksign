@@ -20,6 +20,7 @@ import { AppError, AppErrorCode } from '../../errors/app-error';
 import type { EnvelopeIdOptions } from '../../utils/envelope';
 import { mapFieldToLegacyField } from '../../utils/fields';
 import { getEnvelopeWhereInput } from '../envelope/get-envelope-by-id';
+import { assertIdPhotoAllowed } from './assert-id-photo-allowed';
 
 export type SetFieldsForTemplateOptions = {
   userId: number;
@@ -70,6 +71,9 @@ export const setFieldsForTemplate = async ({ userId, teamId, id, fields }: SetFi
       message: 'Document not found',
     });
   }
+
+  // (#285) ID photo is v2 only
+  assertIdPhotoAllowed(envelope.internalVersion, fields);
 
   const existingFields = envelope.fields;
 

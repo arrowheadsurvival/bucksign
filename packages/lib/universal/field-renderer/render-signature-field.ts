@@ -73,8 +73,10 @@ const createSignatureImage = (signatureImageAsBase64: string, fieldWidth: number
   if (typeof window !== 'undefined') {
     const img = new Image();
 
+    // (#285) the image is only handed to Konva once it has loaded. A broken image (one that will not decode) makes
+    // the canvas throw on draw, which stops every other field on the page from being drawn and clicked.
     const image = new Konva.Image({
-      image: img,
+      image: undefined,
       x: 0,
       y: 0,
       width: fieldWidth,

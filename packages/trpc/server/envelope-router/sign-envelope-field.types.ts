@@ -1,5 +1,6 @@
 import { ZRecipientActionAuthSchema } from '@documenso/lib/types/document-auth';
 import { ZFieldSchema } from '@documenso/lib/types/field';
+import { ID_PHOTO_MAX_LENGTH } from '@documenso/lib/utils/id-photo';
 import { FieldType } from '@documenso/prisma/client';
 import SignatureSchema from '@documenso/prisma/generated/zod/modelSchema/SignatureSchema';
 import { z } from 'zod';
@@ -44,6 +45,11 @@ export const ZSignEnvelopeFieldValue = z.discriminatedUnion('type', [
   z.object({
     type: z.literal(FieldType.SIGNATURE),
     value: z.string().nullable(),
+  }),
+  z.object({
+    type: z.literal(FieldType.ID_PHOTO),
+    // (#285) PNG or JPEG data URL; checked (size + real image type) in extractFieldInsertionValues.
+    value: z.string().max(ID_PHOTO_MAX_LENGTH).nullable(),
   }),
 ]);
 

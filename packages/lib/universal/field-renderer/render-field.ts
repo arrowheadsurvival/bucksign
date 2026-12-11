@@ -4,6 +4,7 @@ import type Konva from 'konva';
 import { match } from 'ts-pattern';
 
 import { isBase64Image } from '../../constants/signatures';
+import { ID_PHOTO_UNREADABLE_NOTE } from '../../utils/id-photo';
 
 import type { FieldCanvasStyleCache } from './field-canvas-style';
 import { resolveFieldCanvasStyle } from './field-canvas-style';
@@ -74,6 +75,21 @@ export const renderField = ({
               options,
             )
           : renderGenericTextFieldElement(field, options),
+      )
+      // (#285) a filled ID photo is drawn like an image signature (on the page and in the sealed PDF). Empty, or
+      // hidden from this viewer (another recipient's photo), it shows its label like any empty field.
+      .with(FieldType.ID_PHOTO, () =>
+        field.inserted && field.customText && field.customText.startsWith('data:image/')
+          ? renderSignatureFieldElement(
+              {
+                ...field,
+                signature: { signatureImageAsBase64: field.customText, typedSignature: null },
+              } as FieldToRender,
+              options,
+            )
+          : field.inserted && field.customText === ID_PHOTO_UNREADABLE_NOTE
+            ? renderGenericTextFieldElement(field, options)
+            : renderGenericTextFieldElement({ ...field, inserted: false, customText: '' }, options),
       )
       .with(FieldType.NAME, FieldType.EMAIL, FieldType.DATE, FieldType.TEXT, FieldType.NUMBER, () =>
         renderGenericTextFieldElement(field, options),

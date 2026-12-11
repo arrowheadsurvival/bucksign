@@ -87,6 +87,15 @@ export const ZInitialsFieldMeta = ZBaseFieldMeta.extend({
 
 export type TInitialsFieldMeta = z.infer<typeof ZInitialsFieldMeta>;
 
+/**
+ * (#285) ID photo: the signer takes or uploads a photo of their photo ID. Only a label and the required flag apply.
+ */
+export const ZIdPhotoFieldMeta = ZBaseFieldMeta.extend({
+  type: z.literal('id_photo'),
+});
+
+export type TIdPhotoFieldMeta = z.infer<typeof ZIdPhotoFieldMeta>;
+
 export const ZNameFieldMeta = ZBaseFieldMeta.extend({
   type: z.literal('name'),
   textAlign: ZFieldTextAlignSchema.optional(),
@@ -196,6 +205,7 @@ export const ZFieldMetaNotOptionalSchema = z.discriminatedUnion('type', [
   ZRadioFieldMeta,
   ZCheckboxFieldMeta,
   ZDropdownFieldMeta,
+  ZIdPhotoFieldMeta,
 ]);
 
 export type TFieldMetaNotOptionalSchema = z.infer<typeof ZFieldMetaNotOptionalSchema>;
@@ -300,6 +310,10 @@ export const ZFieldAndMetaSchema = z.discriminatedUnion('type', [
     type: z.literal(FieldType.DROPDOWN),
     fieldMeta: ZDropdownFieldMeta.optional(),
   }),
+  z.object({
+    type: z.literal(FieldType.ID_PHOTO),
+    fieldMeta: ZIdPhotoFieldMeta.optional(),
+  }),
 ]);
 
 export type TFieldAndMeta = z.infer<typeof ZFieldAndMetaSchema>;
@@ -336,6 +350,12 @@ export const FIELD_INITIALS_META_DEFAULT_VALUES: TInitialsFieldMeta = {
   type: 'initials',
   fontSize: DEFAULT_FIELD_FONT_SIZE,
   textAlign: 'left',
+};
+
+export const FIELD_ID_PHOTO_META_DEFAULT_VALUES: TIdPhotoFieldMeta = {
+  type: 'id_photo',
+  label: 'ID photo',
+  required: true,
 };
 
 export const FIELD_NAME_META_DEFAULT_VALUES: TNameFieldMeta = {
@@ -398,6 +418,7 @@ export const FIELD_META_DEFAULT_VALUES: Record<FieldType, TFieldMetaSchema> = {
   [FieldType.RADIO]: FIELD_RADIO_META_DEFAULT_VALUES,
   [FieldType.CHECKBOX]: FIELD_CHECKBOX_META_DEFAULT_VALUES,
   [FieldType.DROPDOWN]: FIELD_DROPDOWN_META_DEFAULT_VALUES,
+  [FieldType.ID_PHOTO]: FIELD_ID_PHOTO_META_DEFAULT_VALUES,
 } as const;
 
 export const ZEnvelopeFieldAndMetaSchema = z.discriminatedUnion('type', [
@@ -444,6 +465,10 @@ export const ZEnvelopeFieldAndMetaSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal(FieldType.DROPDOWN),
     fieldMeta: ZDropdownFieldMeta.optional().default(FIELD_DROPDOWN_META_DEFAULT_VALUES),
+  }),
+  z.object({
+    type: z.literal(FieldType.ID_PHOTO),
+    fieldMeta: ZIdPhotoFieldMeta.optional().default(FIELD_ID_PHOTO_META_DEFAULT_VALUES),
   }),
 ]);
 

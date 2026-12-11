@@ -1,6 +1,8 @@
 import { prisma } from '@documenso/prisma';
 import { EnvelopeType, FieldType, RecipientRole, SigningStatus } from '@prisma/client';
 
+import { stripOtherRecipientsIdPhotos } from '../../utils/id-photo';
+
 export type GetFieldsForTokenOptions = {
   token: string;
 };
@@ -20,12 +22,13 @@ export const getFieldsForToken = async ({ token }: GetFieldsForTokenOptions) => 
   }
 
   if (recipient.role === RecipientRole.ASSISTANT) {
-    return await prisma.field.findMany({
+    const fields = await prisma.field.findMany({
       where: {
         OR: [
           {
+            // (#285) nor an ID photo: only the person adds their own
             type: {
-              not: FieldType.SIGNATURE,
+              notIn: [FieldType.SIGNATURE, FieldType.ID_PHOTO],
             },
             recipient: {
               signingStatus: {
@@ -50,6 +53,9 @@ export const getFieldsForToken = async ({ token }: GetFieldsForTokenOptions) => 
         signature: true,
       },
     });
+
+    // (#285) an assistant never sees another recipient's ID photo
+    return stripOtherRecipientsIdPhotos(fields, recipient.id);
   }
 
   return await prisma.field.findMany({

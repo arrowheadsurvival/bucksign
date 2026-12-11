@@ -25,9 +25,24 @@ import {
   ZRadioFieldMeta,
   ZTextFieldMeta,
 } from '../../types/field-meta';
+import { ID_PHOTO_UNREADABLE_NOTE } from '../../utils/id-photo';
+import { embedImageOrNull } from './embed-image-or-null';
 import { getPageSize } from './get-page-size';
 
-export const legacy_insertFieldInPDF = async (pdf: PDFDocument, field: FieldWithSignature) => {
+export const legacy_insertFieldInPDF = async (pdf: PDFDocument, inputField: FieldWithSignature) => {
+  // (#285) an ID photo (PNG or JPEG data URL) is stamped like a signature image
+  const field: FieldWithSignature =
+    inputField.type === FieldType.ID_PHOTO && inputField.inserted && inputField.customText.startsWith('data:image/')
+      ? {
+          ...inputField,
+          type: FieldType.SIGNATURE,
+          signature: {
+            signatureImageAsBase64: inputField.customText,
+            typedSignature: null,
+          } as FieldWithSignature['signature'],
+        }
+      : inputField;
+
   const [fontCaveat, fontNoto] = await Promise.all([
     fetch(`${NEXT_PRIVATE_INTERNAL_WEBAPP_URL()}/fonts/caveat.ttf`).then(async (res) => res.arrayBuffer()),
     fetch(`${NEXT_PRIVATE_INTERNAL_WEBAPP_URL()}/fonts/noto-sans.ttf`).then(async (res) => res.arrayBuffer()),
@@ -122,8 +137,12 @@ export const legacy_insertFieldInPDF = async (pdf: PDFDocument, field: FieldWith
         type: P.union(FieldType.SIGNATURE, FieldType.FREE_SIGNATURE),
       },
       async (field) => {
-        if (field.signature?.signatureImageAsBase64) {
-          const image = await pdf.embedPng(field.signature?.signatureImageAsBase64 ?? '');
+        // (#285) an image that will not load (e.g. a broken ID photo) must not fail the seal: it is skipped and a
+        // short note is written in the box instead.
+        const embeddedImage = await embedImageOrNull(pdf, field.signature?.signatureImageAsBase64);
+
+        if (embeddedImage) {
+          const image = embeddedImage;
 
           let imageWidth = image.width;
           let imageHeight = image.height;
@@ -160,7 +179,9 @@ export const legacy_insertFieldInPDF = async (pdf: PDFDocument, field: FieldWith
             rotate: degrees(pageRotationInDegrees),
           });
         } else {
-          const signatureText = field.signature?.typedSignature ?? '';
+          const signatureText = field.signature?.signatureImageAsBase64
+            ? ID_PHOTO_UNREADABLE_NOTE
+            : (field.signature?.typedSignature ?? '');
 
           const longestLineInTextForWidth = signatureText.split('\n').sort((a, b) => b.length - a.length)[0];
 

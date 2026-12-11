@@ -11,6 +11,7 @@ import { mapFieldToLegacyField } from '../../utils/fields';
 import { canRecipientFieldsBeModified } from '../../utils/recipients';
 import { assertEnvelopeMutable } from '../envelope/assert-envelope-mutable';
 import { getEnvelopeWhereInput } from '../envelope/get-envelope-by-id';
+import { assertIdPhotoAllowed } from './assert-id-photo-allowed';
 
 export interface UpdateEnvelopeFieldsOptions {
   userId: number;
@@ -60,6 +61,9 @@ export const updateEnvelopeFields = async ({
       message: 'Envelope not found',
     });
   }
+
+  // (#285) ID photo is v2 only
+  assertIdPhotoAllowed(envelope.internalVersion, fields);
 
   assertEnvelopeMutable(envelope);
 

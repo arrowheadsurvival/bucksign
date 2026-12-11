@@ -267,7 +267,10 @@ export const EnvelopeSigningProvider = ({
     recipient.role === RecipientRole.ASSISTANT
       ? assistantRecipients
           .filter((r) => r.signingStatus !== SigningStatus.SIGNED)
-          .flatMap((r) => r.fields.filter((field) => field.type !== FieldType.SIGNATURE))
+          // (#285) an assistant never adds someone else's ID photo
+          .flatMap((r) =>
+            r.fields.filter((field) => field.type !== FieldType.SIGNATURE && field.type !== FieldType.ID_PHOTO),
+          )
       : [];
 
   /**

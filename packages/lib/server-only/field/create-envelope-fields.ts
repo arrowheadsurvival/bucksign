@@ -15,6 +15,7 @@ import { canRecipientFieldsBeModified } from '../../utils/recipients';
 import { assertEnvelopeMutable } from '../envelope/assert-envelope-mutable';
 import { getEnvelopeWhereInput } from '../envelope/get-envelope-by-id';
 import { type BoundingBox, whiteoutRegions } from '../pdf/auto-place-fields';
+import { assertIdPhotoAllowed } from './assert-id-photo-allowed';
 
 type CoordinatePosition = {
   page: number;
@@ -93,6 +94,9 @@ export const createEnvelopeFields = async ({
       message: 'Envelope not found',
     });
   }
+
+  // (#285) ID photo is v2 only
+  assertIdPhotoAllowed(envelope.internalVersion, fields);
 
   assertEnvelopeMutable(envelope);
 

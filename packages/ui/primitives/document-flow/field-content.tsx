@@ -136,6 +136,21 @@ export const FieldContent = ({ field, documentMeta }: FieldIconProps) => {
     );
   }
 
+  // (#285) an ID photo (or drawn initials) is an image, never text
+  if (
+    (field.type === FieldType.ID_PHOTO || field.type === FieldType.INITIALS) &&
+    field.inserted &&
+    field.customText?.startsWith('data:image/')
+  ) {
+    return (
+      <img
+        src={field.customText}
+        alt={field.type === FieldType.ID_PHOTO ? 'ID' : 'Initials'}
+        className="h-full w-full object-contain"
+      />
+    );
+  }
+
   const labelToDisplay = fieldMeta?.label || _(FRIENDLY_FIELD_TYPE[type]) || '';
   let textToDisplay: string | undefined;
 

@@ -4,6 +4,7 @@ import { Input } from '@documenso/ui/primitives/input';
 import { Label } from '@documenso/ui/primitives/label';
 import { RadioGroup, RadioGroupItem } from '@documenso/ui/primitives/radio-group';
 import { SignaturePadDialog } from '@documenso/ui/primitives/signature-pad/signature-pad-dialog';
+import { useToast } from '@documenso/ui/primitives/use-toast';
 import { Plural, Trans } from '@lingui/react/macro';
 import { FieldType, RecipientRole } from '@prisma/client';
 import { useMemo } from 'react';
@@ -11,6 +12,7 @@ import { useMemo } from 'react';
 import { useEmbedSigningContext } from '~/components/embed/embed-signing-context';
 
 import { useRequiredEnvelopeSigningContext } from '../document-signing/envelope-signing-provider';
+import { IdPhotoCapture } from './id-photo-capture';
 
 export default function EnvelopeSignerForm() {
   const {
@@ -27,7 +29,10 @@ export default function EnvelopeSignerForm() {
     assistantRecipients,
     selectedAssistantRecipient,
     setSelectedAssistantRecipientId,
+    signField,
   } = useRequiredEnvelopeSigningContext();
+
+  const { toast } = useToast();
 
   const { isNameLocked, isEmailLocked } = useEmbedSigningContext() || {};
 
@@ -38,6 +43,39 @@ export default function EnvelopeSignerForm() {
   const hasInitialsField = useMemo(() => {
     return recipientFields.some((field) => field.type === FieldType.INITIALS);
   }, [recipientFields]);
+
+  // (#285) the ID photo boxes of this signer; the photo added here goes into every one of them
+  const idPhotoFields = useMemo(() => {
+    return recipientFields.filter((field) => field.type === FieldType.ID_PHOTO && !field.fieldMeta?.readOnly);
+  }, [recipientFields]);
+
+  const idPhoto = useMemo(() => {
+    return (
+      idPhotoFields.find((field) => field.inserted && field.customText?.startsWith('data:image/'))?.customText ?? null
+    );
+  }, [idPhotoFields]);
+
+  const idPhotoLabel = useMemo(() => {
+    const meta = idPhotoFields[0]?.fieldMeta as { label?: string } | null | undefined;
+
+    return meta?.label || null;
+  }, [idPhotoFields]);
+
+  const onIdPhoto = async (dataUrl: string) => {
+    try {
+      for (const field of idPhotoFields) {
+        await signField(field.id, { type: FieldType.ID_PHOTO, value: dataUrl });
+      }
+    } catch (err) {
+      console.error(err);
+
+      toast({
+        title: 'ID photo not saved',
+        description: 'Please try again.',
+        variant: 'destructive',
+      });
+    }
+  };
 
   const isSubmitting = false;
 
@@ -148,6 +186,15 @@ export default function EnvelopeSignerForm() {
               uploadSignatureEnabled={envelope.documentMeta.uploadSignatureEnabled}
               drawSignatureEnabled={envelope.documentMeta.drawSignatureEnabled}
             />
+          </div>
+        )}
+
+        {/* (#285) ID photo: take a photo (phone camera) or upload one; it fills this signer's ID photo boxes */}
+        {idPhotoFields.length > 0 && (
+          <div data-testid="signer-form-id-photo">
+            <Label htmlFor="idphoto">{idPhotoLabel || <Trans>ID photo</Trans>}</Label>
+
+            <IdPhotoCapture className="mt-2" value={idPhoto} onPhoto={onIdPhoto} disabled={isSubmitting} />
           </div>
         )}
       </div>

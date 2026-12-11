@@ -25,6 +25,7 @@ import type { EnvelopeIdOptions } from '../../utils/envelope';
 import { mapFieldToLegacyField } from '../../utils/fields';
 import { canRecipientFieldsBeModified } from '../../utils/recipients';
 import { getEnvelopeWhereInput } from '../envelope/get-envelope-by-id';
+import { assertIdPhotoAllowed } from './assert-id-photo-allowed';
 
 export interface SetFieldsForDocumentOptions {
   userId: number;
@@ -70,6 +71,9 @@ export const setFieldsForDocument = async ({
       message: 'Document not found',
     });
   }
+
+  // (#285) ID photo is v2 only
+  assertIdPhotoAllowed(envelope.internalVersion, fields);
 
   if (envelope.completedAt) {
     throw new AppError(AppErrorCode.INVALID_REQUEST, {
