@@ -34,6 +34,7 @@ import { useEmbedSigningContext } from '~/components/embed/embed-signing-context
 import { handleCheckboxFieldClick } from '~/utils/field-signing/checkbox-field';
 import { handleDropdownFieldClick } from '~/utils/field-signing/dropdown-field';
 import { handleEmailFieldClick } from '~/utils/field-signing/email-field';
+import { handleIdPhotoFieldClick } from '~/utils/field-signing/id-photo-field';
 import { handleInitialsFieldClick } from '~/utils/field-signing/initial-field';
 import { handleNameFieldClick } from '~/utils/field-signing/name-field';
 import { handleNumberFieldClick } from '~/utils/field-signing/number-field';
@@ -463,6 +464,30 @@ export const EnvelopeSignerPageRenderer = ({ pageData }: { pageData: PageRenderD
           }).finally(() => {
             loadingSpinnerGroup.destroy();
           });
+        })
+        /**
+         * ID PHOTO FIELD. (#285) take or upload a photo of their ID; it goes into this box.
+         */
+        .with({ type: FieldType.ID_PHOTO }, (field) => {
+          if (recipient.role === RecipientRole.ASSISTANT && field.recipientId !== recipient.id) {
+            return;
+          }
+
+          const current =
+            allRecipientFields.current.find(
+              (f) => f.type === FieldType.ID_PHOTO && f.inserted && f.customText?.startsWith('data:image/'),
+            )?.customText ?? null;
+
+          void handleIdPhotoFieldClick({ field, current })
+            .then(async (payload) => {
+              if (payload) {
+                fieldGroup.add(loadingSpinnerGroup);
+                await signField(field.id, payload);
+              }
+            })
+            .finally(() => {
+              loadingSpinnerGroup.destroy();
+            });
         })
         /**
          * SIGNATURE FIELD.

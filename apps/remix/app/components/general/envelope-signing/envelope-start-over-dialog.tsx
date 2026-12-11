@@ -15,7 +15,14 @@ import { useState } from 'react';
 import { useRequiredEnvelopeSigningContext } from '../document-signing/envelope-signing-provider';
 
 /** The boxes "Start over" empties — what the signer fills themselves. Values the sender filled in (text) are kept. */
-const CLEARABLE: FieldType[] = [FieldType.INITIALS, FieldType.SIGNATURE, FieldType.DATE, FieldType.CHECKBOX];
+const CLEARABLE: FieldType[] = [
+  FieldType.INITIALS,
+  FieldType.SIGNATURE,
+  FieldType.DATE,
+  FieldType.CHECKBOX,
+  // (#285) the ID photo they added
+  FieldType.ID_PHOTO,
+];
 
 const emptyValue = (type: FieldType): TSignEnvelopeFieldValue | null => {
   if (type === FieldType.INITIALS) {
@@ -32,6 +39,10 @@ const emptyValue = (type: FieldType): TSignEnvelopeFieldValue | null => {
 
   if (type === FieldType.CHECKBOX) {
     return { type: FieldType.CHECKBOX, value: [] };
+  }
+
+  if (type === FieldType.ID_PHOTO) {
+    return { type: FieldType.ID_PHOTO, value: null };
   }
 
   return null;
