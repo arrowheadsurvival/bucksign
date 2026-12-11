@@ -19,6 +19,7 @@ import { APP_I18N_OPTIONS } from '../../constants/i18n';
 import { getSignatureFontFamily } from '../../constants/pdf';
 import { RECIPIENT_ROLE_SIGNING_REASONS, RECIPIENT_ROLES_DESCRIPTION } from '../../constants/recipient-roles';
 import type { TDocumentAuditLogBaseSchema } from '../../types/document-audit-logs';
+import { ID_PHOTO_UNREADABLE_NOTE } from '../../utils/id-photo';
 import { svgToPng } from '../../utils/images/svg-to-png';
 import { ensureFontLibrary } from './helpers';
 
@@ -448,8 +449,9 @@ const renderColumnTwo = (options: RenderColumnOptions) => {
     column.add(naText);
   }
 
-  // (#285) a small thumbnail of the ID photo they added
-  if (recipient.idPhoto && recipient.idPhoto.startsWith('data:image/') && !isRejected) {
+  // (#285) a small thumbnail of the ID photo they added. A photo that will not load is not drawn; a short note is
+  // written instead so the certificate (and the seal) still completes.
+  if (recipient.idPhoto && !isRejected) {
     column.add(
       new Konva.Text({
         x: 0,
@@ -465,23 +467,38 @@ const renderColumnTwo = (options: RenderColumnOptions) => {
     );
 
     const top = column.getClientRect().height + 2;
+    const img = loadCertificateImageOrNull(recipient.idPhoto);
 
-    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
-    const img = new SkiaImage(recipient.idPhoto) as unknown as HTMLImageElement;
-    const maxW = 80;
-    const maxH = 52;
-    const ratio = Math.min(maxW / Math.max(1, img.width), maxH / Math.max(1, img.height));
+    if (img) {
+      const maxW = 80;
+      const maxH = 52;
+      const ratio = Math.min(maxW / img.width, maxH / img.height);
 
-    column.add(
-      new Konva.Image({
-        name: 'certificate-id-photo',
-        image: img,
-        x: 0,
-        y: top,
-        width: Math.max(1, img.width * ratio),
-        height: Math.max(1, img.height * ratio),
-      }),
-    );
+      column.add(
+        new Konva.Image({
+          name: 'certificate-id-photo',
+          image: img,
+          x: 0,
+          y: top,
+          width: Math.max(1, img.width * ratio),
+          height: Math.max(1, img.height * ratio),
+        }),
+      );
+    } else {
+      column.add(
+        new Konva.Text({
+          name: 'certificate-id-photo-unreadable',
+          x: 0,
+          y: top,
+          text: ID_PHOTO_UNREADABLE_NOTE,
+          fill: textMutedForeground,
+          width: columnWidth,
+          fontFamily: 'Inter',
+          fontSize: textSm,
+          lineHeight: 1.4,
+        }),
+      );
+    }
   }
 
   const relevantLog = isRejected ? recipient.logs.rejected : recipient.logs.completed;
@@ -953,3 +970,25 @@ export async function renderCertificate({
 
   return pages;
 }
+
+/**
+ * (#285) Load a data-URL image for the certificate, or null when it is not an image or cannot be decoded.
+ */
+const loadCertificateImageOrNull = (dataUrl: string): HTMLImageElement | null => {
+  if (!dataUrl.startsWith('data:image/')) {
+    return null;
+  }
+
+  try {
+    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+    const img = new SkiaImage(dataUrl) as unknown as HTMLImageElement;
+
+    if (!img.width || !img.height) {
+      return null;
+    }
+
+    return img;
+  } catch {
+    return null;
+  }
+};

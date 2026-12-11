@@ -1,5 +1,5 @@
-import { bytesToHex } from '@noble/hashes/utils';
 import { sha256 } from '@noble/hashes/sha2';
+import { bytesToHex } from '@noble/hashes/utils';
 
 /**
  * (#285) ID photo field helpers, shared by the signer UI, the sign routes and the audit log.
@@ -12,6 +12,12 @@ export const ID_PHOTO_MAX_LENGTH = 2_000_000;
 
 /** Longest side, in pixels, the signer UI scales a photo down to before upload. */
 export const ID_PHOTO_MAX_DIMENSION = 1200;
+
+/** Written in the box / on the certificate instead of an ID photo that cannot be decoded, so sealing never fails. */
+export const ID_PHOTO_UNREADABLE_NOTE = '[photo could not be shown]';
+
+/** Message for a photo whose bytes look right at the start but do not decode as a whole image. */
+export const ID_PHOTO_UNREADABLE_REASON = 'ID photo could not be read. Please take or upload the photo again.';
 
 const DATA_URL_PATTERN = /^data:image\/(png|jpeg);base64,([A-Za-z0-9+/]+={0,2})$/;
 

@@ -153,6 +153,13 @@ const imagesOnPage = async (pdf: pdfjsLib.PDFDocumentProxy, pageNumber: number) 
   return images;
 };
 
+/** Starts like a real PNG (correct magic bytes) but the rest is garbage. */
+const brokenPngDataUrl = () =>
+  `data:image/png;base64,${Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    Buffer.from('this is not really an image at all'),
+  ]).toString('base64')}`;
+
 const isIdShaped = (img: { width: number; height: number }) =>
   img.width >= 100 && Math.abs(img.width / img.height - 1.6) < 0.08;
 
@@ -265,6 +272,20 @@ test.describe('[ID_PHOTO] V2 envelope ID photo field', () => {
     });
     expect(fakeRes.ok()).toBeFalsy();
 
+    // A real PNG header followed by garbage passes a first-bytes check but is refused once fully decoded.
+    const headerOnlyRes = await request.post(`${WEBAPP_BASE_URL}/api/trpc/envelope.field.sign`, {
+      headers: { 'content-type': 'application/json' },
+      data: JSON.stringify({
+        json: {
+          token: tokenA,
+          fieldId: idFieldA.id,
+          fieldValue: { type: FieldType.ID_PHOTO, value: brokenPngDataUrl() },
+        },
+      }),
+    });
+    expect(headerOnlyRes.ok()).toBeFalsy();
+    expect(await headerOnlyRes.text()).toContain('ID photo could not be read');
+
     const stillA = await prisma.field.findUniqueOrThrow({ where: { id: idFieldA.id } });
     expect(stillA.customText).toBe(storedA.customText);
 
@@ -367,6 +388,77 @@ test.describe('[ID_PHOTO] V2 envelope ID photo field', () => {
     }
 
     expect(certificateImages.filter(isIdShaped).length).toBeGreaterThanOrEqual(2);
+  });
+
+  test('a broken photo that somehow got stored does not stop sealing', async ({ page, request }) => {
+    const signer = { email: `jo.marsh.${Date.now()}@example.test`, name: 'Jo Marsh' };
+
+    const { envelope, distributeResult } = await apiSeedPendingDocument(request, {
+      recipients: [signer],
+      fieldsPerRecipient: [
+        [
+          { type: FieldType.SIGNATURE, page: 1, positionX: 10, positionY: 10, width: 20, height: 5 },
+          { type: FieldType.ID_PHOTO, page: 1, positionX: 10, positionY: 30, width: 30, height: 12 },
+        ],
+      ],
+    });
+
+    const token = distributeResult.recipients.find((r) => r.email === signer.email)?.token;
+    const sigField = envelope.fields.find((f) => f.type === FieldType.SIGNATURE);
+    const idField = envelope.fields.find((f) => f.type === FieldType.ID_PHOTO);
+
+    if (!token || !sigField || !idField) {
+      throw new Error('Seed data not found');
+    }
+
+    // Write a broken image straight into the database (the sign route would refuse it).
+    await prisma.field.update({
+      where: { id: idField.id },
+      data: { inserted: true, customText: brokenPngDataUrl() },
+    });
+
+    // The page must still work with a broken photo on it: no page error, and the signature box fills on one click.
+    const pageErrors: string[] = [];
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+
+    await openSigningPage(page, token);
+    await adoptTypedSignature(page, 'Jo Marsh');
+
+    await clickField(page, sigField);
+    await expect(page.getByText('0 Fields Remaining').first()).toBeVisible({ timeout: 10_000 });
+    expect(pageErrors).toEqual([]);
+
+    await completeSigning(page, token);
+
+    await expect(async () => {
+      const dbEnvelope = await prisma.envelope.findUniqueOrThrow({ where: { id: envelope.id } });
+      expect(dbEnvelope.status).toBe(DocumentStatus.COMPLETED);
+    }).toPass({ timeout: 60_000 });
+
+    const item = await prisma.envelopeItem.findFirstOrThrow({
+      where: { envelopeId: envelope.id },
+      include: { documentData: true },
+    });
+
+    const sealed = await getFileServerSide({ type: item.documentData.type, data: item.documentData.data });
+    const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(sealed) }).promise;
+
+    const allText: string[] = [];
+
+    for (let p = 1; p <= pdf.numPages; p++) {
+      const content = await (await pdf.getPage(p)).getTextContent();
+      // pdfjs splits the certificate text into letters, so compare without spaces
+      allText.push(
+        content.items
+          .map((i) => ('str' in i ? i.str : ''))
+          .join('')
+          .replace(/\s+/g, ''),
+      );
+    }
+
+    // The box on page 1 and the certificate both say the photo could not be shown.
+    expect(allText[0]).toContain('[photocouldnotbeshown]');
+    expect(allText.slice(1).join('')).toContain('[photocouldnotbeshown]');
   });
 
   test('API v1 rejects ID_PHOTO fields with 400', async ({ request }) => {

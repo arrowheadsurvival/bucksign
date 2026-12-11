@@ -40,11 +40,12 @@ import {
   extractDocumentAuthMethods,
 } from '../../utils/document-auth';
 import { mapSecondaryIdToTemplateId } from '../../utils/envelope';
-import { toIdPhotoAuditValue, validateIdPhotoValue } from '../../utils/id-photo';
+import { toIdPhotoAuditValue } from '../../utils/id-photo';
 import { getRecipientsWithMissingFields } from '../../utils/recipients';
 import { sendDocument } from '../document/send-document';
 import { validateFieldAuth } from '../document/validate-field-auth';
 import { incrementDocumentId } from '../envelope/increment-id';
+import { validateIdPhotoImage } from '../field/id-photo-image';
 import { assertOrganisationRatesAndLimits } from '../rate-limit/assert-organisation-rates-and-limits';
 import { resolveSignatureLevel } from '../signature-level/resolve-signature-level';
 import { getTeamSettings } from '../team/get-team-settings';
@@ -307,7 +308,7 @@ export const createDocumentFromDirectTemplate = async ({
 
       // (#285) an ID photo must be a real PNG/JPEG data URL under the size cap
       if (templateField.type === FieldType.ID_PHOTO) {
-        const idPhoto = validateIdPhotoValue(value);
+        const idPhoto = await validateIdPhotoImage(value);
 
         if (!idPhoto.ok) {
           throw new AppError(AppErrorCode.INVALID_BODY, { message: idPhoto.reason });

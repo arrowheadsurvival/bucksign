@@ -25,6 +25,8 @@ import {
   ZRadioFieldMeta,
   ZTextFieldMeta,
 } from '../../types/field-meta';
+import { ID_PHOTO_UNREADABLE_NOTE } from '../../utils/id-photo';
+import { embedImageOrNull } from './embed-image-or-null';
 import { getPageSize } from './get-page-size';
 
 export const insertFieldInPDFV1 = async (pdf: PDFDocument, inputField: FieldWithSignature) => {
@@ -144,11 +146,12 @@ export const insertFieldInPDFV1 = async (pdf: PDFDocument, inputField: FieldWith
         type: P.union(FieldType.SIGNATURE, FieldType.FREE_SIGNATURE),
       },
       async (field) => {
-        if (field.signature?.signatureImageAsBase64) {
-          const imageData = field.signature?.signatureImageAsBase64 ?? '';
-          const image = imageData.startsWith('data:image/jpeg')
-            ? await pdf.embedJpg(imageData)
-            : await pdf.embedPng(imageData);
+        // (#285) an image that will not load (e.g. a broken ID photo) must not fail the seal: it is skipped and a
+        // short note is written in the box instead.
+        const embeddedImage = await embedImageOrNull(pdf, field.signature?.signatureImageAsBase64);
+
+        if (embeddedImage) {
+          const image = embeddedImage;
 
           let imageWidth = image.width;
           let imageHeight = image.height;
@@ -185,7 +188,9 @@ export const insertFieldInPDFV1 = async (pdf: PDFDocument, inputField: FieldWith
             rotate: degrees(pageRotationInDegrees),
           });
         } else {
-          const signatureText = field.signature?.typedSignature ?? '';
+          const signatureText = field.signature?.signatureImageAsBase64
+            ? ID_PHOTO_UNREADABLE_NOTE
+            : (field.signature?.typedSignature ?? '');
 
           const longestLineInTextForWidth = signatureText.split('\n').sort((a, b) => b.length - a.length)[0];
 

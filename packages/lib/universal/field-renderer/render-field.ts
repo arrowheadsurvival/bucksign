@@ -4,6 +4,7 @@ import type Konva from 'konva';
 import { match } from 'ts-pattern';
 
 import { isBase64Image } from '../../constants/signatures';
+import { ID_PHOTO_UNREADABLE_NOTE } from '../../utils/id-photo';
 
 import type { FieldCanvasStyleCache } from './field-canvas-style';
 import { resolveFieldCanvasStyle } from './field-canvas-style';
@@ -86,7 +87,9 @@ export const renderField = ({
               } as FieldToRender,
               options,
             )
-          : renderGenericTextFieldElement({ ...field, inserted: false, customText: '' }, options),
+          : field.inserted && field.customText === ID_PHOTO_UNREADABLE_NOTE
+            ? renderGenericTextFieldElement(field, options)
+            : renderGenericTextFieldElement({ ...field, inserted: false, customText: '' }, options),
       )
       .with(FieldType.NAME, FieldType.EMAIL, FieldType.DATE, FieldType.TEXT, FieldType.NUMBER, () =>
         renderGenericTextFieldElement(field, options),

@@ -1,6 +1,7 @@
 import { isBase64Image } from '@documenso/lib/constants/signatures';
 import { AppError, AppErrorCode } from '@documenso/lib/errors/app-error';
 import { validateFieldAuth } from '@documenso/lib/server-only/document/validate-field-auth';
+import { validateIdPhotoImage } from '@documenso/lib/server-only/field/id-photo-image';
 import { DOCUMENT_AUDIT_LOG_TYPE } from '@documenso/lib/types/document-audit-logs';
 import { createDocumentAuditLogData } from '@documenso/lib/utils/document-audit-logs';
 import { extractFieldInsertionValues } from '@documenso/lib/utils/envelope-signing';
@@ -140,6 +141,17 @@ export const signEnvelopeFieldRoute = procedure
     }
 
     const insertionValues = extractFieldInsertionValues({ fieldValue, field, documentMeta });
+
+    // (#285) a filled ID photo must fully decode, not just start with the right bytes
+    if (field.type === FieldType.ID_PHOTO && insertionValues.inserted) {
+      const idPhoto = await validateIdPhotoImage(insertionValues.customText);
+
+      if (!idPhoto.ok) {
+        throw new AppError(AppErrorCode.INVALID_BODY, {
+          message: idPhoto.reason,
+        });
+      }
+    }
 
     // Early return for uninserting fields.
     if (!insertionValues.inserted) {

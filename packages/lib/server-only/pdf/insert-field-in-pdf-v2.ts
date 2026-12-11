@@ -6,6 +6,7 @@ import type { Canvas } from '@documenso/skia-canvas';
 import Konva from 'konva';
 
 import { renderField } from '../../universal/field-renderer/render-field';
+import { prepareIdPhotoFieldsForSeal } from '../field/id-photo-image';
 import { ensureFontLibrary } from './helpers';
 
 type InsertFieldInPDFV2Options = {
@@ -20,8 +21,11 @@ export const insertFieldInPDFV2 = async ({ pageWidth, pageHeight, fields }: Inse
   let stage: Konva.Stage | null = new Konva.Stage({ width: pageWidth, height: pageHeight });
   let layer: Konva.Layer | null = new Konva.Layer();
 
+  // (#285) a stored ID photo that does not decode is drawn as a short note instead of failing the seal
+  const checkedFields = await prepareIdPhotoFieldsForSeal(fields);
+
   // Render the fields onto the layer.
-  for (const field of fields) {
+  for (const field of checkedFields) {
     renderField({
       scale: 1,
       field: {
