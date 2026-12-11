@@ -465,7 +465,8 @@ export const ZEnvelopeFieldAndMetaSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal(FieldType.DROPDOWN),
     fieldMeta: ZDropdownFieldMeta.optional().default(FIELD_DROPDOWN_META_DEFAULT_VALUES),
-  }),  z.object({
+  }),
+  z.object({
     type: z.literal(FieldType.ID_PHOTO),
     fieldMeta: ZIdPhotoFieldMeta.optional().default(FIELD_ID_PHOTO_META_DEFAULT_VALUES),
   }),
