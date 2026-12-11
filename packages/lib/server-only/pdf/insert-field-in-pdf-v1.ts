@@ -29,8 +29,10 @@ import { getPageSize } from './get-page-size';
 
 export const insertFieldInPDFV1 = async (pdf: PDFDocument, inputField: FieldWithSignature) => {
   // (10-10) adopted initials can be a drawn/uploaded image — stamp them like a signature image, never as text
+  // (#285) an ID photo is stamped the same way (PNG or JPEG)
   const field: FieldWithSignature =
-    inputField.type === FieldType.INITIALS && inputField.customText.startsWith('data:image/png;base64,')
+    (inputField.type === FieldType.INITIALS && inputField.customText.startsWith('data:image/png;base64,')) ||
+    (inputField.type === FieldType.ID_PHOTO && inputField.inserted && inputField.customText.startsWith('data:image/'))
       ? {
           ...inputField,
           type: FieldType.SIGNATURE,
@@ -143,7 +145,10 @@ export const insertFieldInPDFV1 = async (pdf: PDFDocument, inputField: FieldWith
       },
       async (field) => {
         if (field.signature?.signatureImageAsBase64) {
-          const image = await pdf.embedPng(field.signature?.signatureImageAsBase64 ?? '');
+          const imageData = field.signature?.signatureImageAsBase64 ?? '';
+          const image = imageData.startsWith('data:image/jpeg')
+            ? await pdf.embedJpg(imageData)
+            : await pdf.embedPng(imageData);
 
           let imageWidth = image.width;
           let imageHeight = image.height;

@@ -72,6 +72,12 @@ export const generateCertificatePdf = async (options: GenerateCertificatePdfOpti
           field.recipientId === recipient.id && field.type === FieldType.INITIALS && field.inserted && field.customText,
       );
 
+      // (#285) the ID photo they added — a thumbnail under their signature
+      const idPhotoField = fields.find(
+        (field) =>
+          field.recipientId === recipient.id && field.type === FieldType.ID_PHOTO && field.inserted && field.customText,
+      );
+
       // (10-10) "Initial all": the boxes this signer filled at once, when, and from where
       const bulkLogs = sortBy(
         auditLogs.DOCUMENT_FIELD_INSERTED.filter(
@@ -144,6 +150,7 @@ export const generateCertificatePdf = async (options: GenerateCertificatePdfOpti
         signingStatus: recipient.signingStatus,
         signatureField,
         initials: initialsField?.customText ?? null,
+        idPhoto: idPhotoField?.customText ?? null,
         initialedAll,
         rejectionReason: recipient.rejectionReason,
         authLevel,

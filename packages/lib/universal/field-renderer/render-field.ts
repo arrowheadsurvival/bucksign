@@ -75,6 +75,19 @@ export const renderField = ({
             )
           : renderGenericTextFieldElement(field, options),
       )
+      // (#285) a filled ID photo is drawn like an image signature (on the page and in the sealed PDF). Empty, or
+      // hidden from this viewer (another recipient's photo), it shows its label like any empty field.
+      .with(FieldType.ID_PHOTO, () =>
+        field.inserted && field.customText && field.customText.startsWith('data:image/')
+          ? renderSignatureFieldElement(
+              {
+                ...field,
+                signature: { signatureImageAsBase64: field.customText, typedSignature: null },
+              } as FieldToRender,
+              options,
+            )
+          : renderGenericTextFieldElement({ ...field, inserted: false, customText: '' }, options),
+      )
       .with(FieldType.NAME, FieldType.EMAIL, FieldType.DATE, FieldType.TEXT, FieldType.NUMBER, () =>
         renderGenericTextFieldElement(field, options),
       )

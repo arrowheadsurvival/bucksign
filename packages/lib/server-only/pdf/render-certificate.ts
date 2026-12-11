@@ -38,6 +38,8 @@ export type CertificateRecipient = {
   };
   /** (10-10) adopted initials: a base64 PNG or typed text */
   initials?: string | null;
+  /** (#285) the ID photo they added (PNG/JPEG data URL), shown as a thumbnail */
+  idPhoto?: string | null;
   /** (10-10) filled every initials box at once ("Initial all") */
   initialedAll?: { count: number; at: Date; ipAddress: string | null } | null;
   authLevel: string;
@@ -444,6 +446,42 @@ const renderColumnTwo = (options: RenderColumnOptions) => {
       fontSize: textSm,
     });
     column.add(naText);
+  }
+
+  // (#285) a small thumbnail of the ID photo they added
+  if (recipient.idPhoto && recipient.idPhoto.startsWith('data:image/') && !isRejected) {
+    column.add(
+      new Konva.Text({
+        x: 0,
+        y: column.getClientRect().height + 6,
+        text: `${i18n._(msg`ID photo`)}:`,
+        fill: textMutedForeground,
+        width: columnWidth,
+        fontFamily: 'Inter',
+        fontSize: textSm,
+        fontStyle: fontMedium,
+        lineHeight: 1.4,
+      }),
+    );
+
+    const top = column.getClientRect().height + 2;
+
+    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+    const img = new SkiaImage(recipient.idPhoto) as unknown as HTMLImageElement;
+    const maxW = 80;
+    const maxH = 52;
+    const ratio = Math.min(maxW / Math.max(1, img.width), maxH / Math.max(1, img.height));
+
+    column.add(
+      new Konva.Image({
+        name: 'certificate-id-photo',
+        image: img,
+        x: 0,
+        y: top,
+        width: Math.max(1, img.width * ratio),
+        height: Math.max(1, img.height * ratio),
+      }),
+    );
   }
 
   const relevantLog = isRejected ? recipient.logs.rejected : recipient.logs.completed;

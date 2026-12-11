@@ -27,7 +27,20 @@ import {
 } from '../../types/field-meta';
 import { getPageSize } from './get-page-size';
 
-export const legacy_insertFieldInPDF = async (pdf: PDFDocument, field: FieldWithSignature) => {
+export const legacy_insertFieldInPDF = async (pdf: PDFDocument, inputField: FieldWithSignature) => {
+  // (#285) an ID photo (PNG or JPEG data URL) is stamped like a signature image
+  const field: FieldWithSignature =
+    inputField.type === FieldType.ID_PHOTO && inputField.inserted && inputField.customText.startsWith('data:image/')
+      ? {
+          ...inputField,
+          type: FieldType.SIGNATURE,
+          signature: {
+            signatureImageAsBase64: inputField.customText,
+            typedSignature: null,
+          } as FieldWithSignature['signature'],
+        }
+      : inputField;
+
   const [fontCaveat, fontNoto] = await Promise.all([
     fetch(`${NEXT_PRIVATE_INTERNAL_WEBAPP_URL()}/fonts/caveat.ttf`).then(async (res) => res.arrayBuffer()),
     fetch(`${NEXT_PRIVATE_INTERNAL_WEBAPP_URL()}/fonts/noto-sans.ttf`).then(async (res) => res.arrayBuffer()),
@@ -123,7 +136,10 @@ export const legacy_insertFieldInPDF = async (pdf: PDFDocument, field: FieldWith
       },
       async (field) => {
         if (field.signature?.signatureImageAsBase64) {
-          const image = await pdf.embedPng(field.signature?.signatureImageAsBase64 ?? '');
+          const imageData = field.signature?.signatureImageAsBase64 ?? '';
+          const image = imageData.startsWith('data:image/jpeg')
+            ? await pdf.embedJpg(imageData)
+            : await pdf.embedPng(imageData);
 
           let imageWidth = image.width;
           let imageHeight = image.height;
